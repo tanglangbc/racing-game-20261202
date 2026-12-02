@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinder Circuit — a 3-lap top-down racer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #171a1e;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #f2f2ea;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  canvas { display: block; width: 1280px; height: 720px; background: #4a9a52; }
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0; height: 54px;
+    display: flex; align-items: stretch;
+    background: rgba(12, 14, 17, 0.82);
+    border-bottom: 2px solid #ffb020;
+    font-variant-numeric: tabular-nums;
+    z-index: 5;
+  }
+  #hud .cell {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  #hud .cell:last-child { border-right: none; }
+  #hud .label { font-size: 10px; letter-spacing: 0.18em; color: #9aa3ad; }
+  #hud .value { font-size: 22px; font-weight: 700; line-height: 1.15; }
+  #hud .value.big { font-size: 30px; color: #ffb020; }
+  #hud .value .unit { font-size: 12px; color: #9aa3ad; font-weight: 400; }
+  #banner {
+    position: absolute; top: 44%; left: 0; right: 0; text-align: center;
+    font-size: 110px; font-weight: 800; color: #ffb020;
+    text-shadow: 0 4px 0 rgba(0, 0, 0, 0.55), 0 0 42px rgba(255, 176, 32, 0.45);
+    display: none; z-index: 6; pointer-events: none;
+  }
+  .overlay {
+    position: absolute; inset: 0; display: none;
+    align-items: center; justify-content: center; flex-direction: column;
+    background: rgba(10, 12, 14, 0.72); z-index: 7; text-align: center;
+  }
+  .overlay h1 { font-size: 64px; letter-spacing: 0.04em; color: #ffb020; }
+  .overlay h1 .cinder { color: #ff5a3c; }
+  .overlay h2 { font-size: 15px; letter-spacing: 0.32em; color: #c8cdd3; margin-top: 6px; }
+  .overlay p { margin-top: 18px; font-size: 17px; color: #e8ebee; line-height: 1.6; }
+  .overlay .keys { margin-top: 10px; font-size: 14px; color: #9aa3ad; line-height: 1.8; }
+  .overlay .go { margin-top: 26px; font-size: 20px; font-weight: 700; color: #171a1e;
+    background: #ffb020; padding: 12px 34px; border-radius: 6px; }
+  #finish-screen h1 { font-size: 52px; }
+  table { margin-top: 20px; border-collapse: collapse; font-size: 17px; min-width: 560px; }
+  th, td { padding: 8px 16px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+  th { font-size: 11px; letter-spacing: 0.16em; color: #9aa3ad; }
+  tr.you td { color: #ffb020; font-weight: 700; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+  #hint {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 30px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(12, 14, 17, 0.72); font-size: 13px; color: #c8cdd3; z-index: 5;
+  }
+  #hint b { color: #ffb020; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="track" width="1280" height="720"></canvas>
+  <div id="hud">
+    <div class="cell"><span class="label">LAP</span><span class="value" id="hud-lap">LAP –/3</span></div>
+    <div class="cell"><span class="label">RACE TIME</span><span class="value" id="hud-time">0:00.000</span></div>
+    <div class="cell"><span class="label">BEST LAP</span><span class="value" id="hud-best">--:--.---</span></div>
+    <div class="cell"><span class="label">SPEED</span><span class="value big"><span id="hud-speed">0</span> <span class="unit">km/h</span></span></div>
+    <div class="cell"><span class="label">POSITION</span><span class="value" id="hud-pos">4th</span></div>
+  </div>
+  <div id="banner"></div>
+  <div class="overlay" id="title-screen">
+    <h1><span class="cinder">CINDER</span> CIRCUIT</h1>
+    <h2>THREE LAPS &middot; FOUR CARS &middot; ONE CHECKERED LINE</h2>
+    <p>Out-brake Iris, Rook and Pip into the hairpin, keep it on the asphalt,<br>
+    and take the flag after three laps around Cinder Circuit.</p>
+    <div class="keys">
+      <b>↑ / W</b> accelerate &nbsp; <b>↓ / S</b> brake &amp; reverse &nbsp; <b>← → / A D</b> steer<br>
+      <b>SPACE</b> drift &nbsp; <b>P</b> pause &nbsp; <b>M</b> mute &nbsp; <b>R</b> restart
+    </div>
+    <div class="go">PRESS ENTER TO RACE</div>
+  </div>
+  <div class="overlay" id="finish-screen">
+    <h1 id="finish-title">YOU WIN THE RACE</h1>
+    <table>
+      <thead><tr><th>POS</th><th>DRIVER</th><th>TOTAL</th><th>BEST LAP</th><th>GAP</th></tr></thead>
+      <tbody id="results-body"></tbody>
+    </table>
+    <div class="go">PRESS ENTER TO RACE AGAIN</div>
+  </div>
+  <div id="hint"><span><b>↑↓←→ / WASD</b> drive &nbsp;·&nbsp; <b>SPACE</b> drift &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>R</b> restart &nbsp;·&nbsp; <b>M</b> mute</span></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
